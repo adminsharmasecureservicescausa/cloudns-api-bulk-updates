@@ -23,7 +23,9 @@ function apiCall ($url, $data) {
 	curl_setopt($init, CURLOPT_POSTFIELDS, $data);
 	curl_setopt($init, CURLOPT_USERAGENT, 'cloudns_api_script/0.1 (+https://github.com/ClouDNS/cloudns-api-bulk-updates/tree/master/secondary-ips-management/update.php)');
 	$content = curl_exec($init);
-	curl_close($init);
+    if (PHP_VERSION_ID < 80000) {
+        curl_close($init);
+    }
 	return json_decode($content, true);
 }
 
@@ -33,43 +35,43 @@ if (isset($login['status']) && $login['status'] == 'Failed') {
 	die($login['statusDescription']);
 }
 
-foreach ($zones as $zone) {
+foreach (explode("\n", $zones) as $zone) {
 	$zone = trim($zone);
 	if (empty($zone)) {
 		continue;
 	}
 	
-	$list = apiCall('dns/axfr-list.json', "domain-name={$zone['name']}");
+	$list = apiCall('dns/axfr-list.json', "domain-name={$zone}");
 	if (isset($list['status'])) {
-		echo "{$zone['name']}: {$list['status']}\n";
+		echo "{$zone}: {$list['status']}\n";
 		continue;
 	}
 		
 	$exist = false;
 	foreach ($list as $axfr) {
-		if ($axfr['ip'] != OLD_SLAVE_IP) {
+		if ($axfr['server'] != OLD_SLAVE_IP) {
 			continue;
 		}
 		
 		$exist = true;
-		$response = apiCall('dns/axfr-remove.json', "domain-name={$zone['name']}&id={$axr['id']}");
+		$response = apiCall('dns/axfr-remove.json', "domain-name={$zone}&id={$axfr['id']}");
 		if (isset($response['status'])) {
-			echo "{$zone['name']}: {$response['statusDescription']}\n";
+			echo "{$zone}: {$response['statusDescription']}\n";
 		} else {
-			echo "{$zone['name']}: old slave ip removed\n";
+			echo "{$zone}: old slave IP removed\n";
 		}
 
-		$response = apiCall('dns/axfr-add.json', "domain-name={$zone['name']}&ip=".NEW_SLAVE_IP);
+		$response = apiCall('dns/axfr-add.json', "domain-name={$zone}&ip=".NEW_SLAVE_IP);
 		if (isset($response['status'])) {
-			echo "{$zone['name']}: {$response['statusDescription']}\n";
+			echo "{$zone}: {$response['statusDescription']}\n";
 		} else {
-			echo "{$zone['name']}: new slave ip added\n";
+			echo "{$zone}: new slave IP added\n";
 		}
 		break;
 	}
 	
 	if (!$exist) {
-		echo "{$zone['name']}: slave ip doesn't exists in the list with slave ips\n";
+		echo "{$zone}: slave IP doesn't exists in the list with slave IPs\n";
 	}
 	
 }
